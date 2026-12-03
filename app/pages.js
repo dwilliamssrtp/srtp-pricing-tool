@@ -12,7 +12,7 @@
    ===================================================================== */
 
 export function initPages(api) {
-  const PAGES = ["designer", "mds", "cds", "quotes", "archive", "pricing", "users"];
+  const PAGES = ["designer", "mds", "cds", "laser", "quotes", "archive", "pricing", "users"];
   let page = "designer";
 
   function render() {
@@ -37,6 +37,12 @@ export function initPages(api) {
     if (page === "archive") document.getElementById("archivePage").innerHTML = api.archiveHTML();
     if (page === "mds")     document.getElementById("mdsPage").innerHTML      = api.mdsHTML();
     if (page === "cds")     document.getElementById("cdsPage").innerHTML      = api.cdsHTML();
+    /* The laser page has live controls rather than a static render, so it
+       wires its own listeners every time it is drawn. */
+    if (page === "laser") {
+      document.getElementById("laserPage").innerHTML = api.laserHTML();
+      api.laserWire();
+    }
   }
 
   function setPage(p) {

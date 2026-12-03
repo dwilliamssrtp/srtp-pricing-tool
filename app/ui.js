@@ -6,14 +6,15 @@ import {
   TEMPS, API_NOMINAL, REEL_SP, REEL_HUB, REEL_T, REELS, PITCH_LADDER, SERVICE_LIFE,
   SPOOL_PIPE, SPOOL_SP, SPOOL_HUB, SPOOL_T, LONGS_LADDER, PSI_LADDER, matLabel,
   CGH_DESIGNS, cghInputs
-} from "./data.js?v=20261124-1545";
-import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261124-1545";
-import * as DB from "./db.js?v=20261124-1545";
-import { initPages } from "./pages.js?v=20261124-1545";
-import * as PARTSUI from "./partsui.js?v=20261124-1545";
-import * as QUOTESUI from "./quotesui.js?v=20261124-1545";
-import * as MDS from "./mds.js?v=20261124-1545";
-import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261124-1545";
+} from "./data.js?v=20261203-1434";
+import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261203-1434";
+import * as DB from "./db.js?v=20261203-1434";
+import { initPages } from "./pages.js?v=20261203-1434";
+import * as PARTSUI from "./partsui.js?v=20261203-1434";
+import * as QUOTESUI from "./quotesui.js?v=20261203-1434";
+import * as MDS from "./mds.js?v=20261203-1434";
+import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261203-1434";
+import * as LASER from "./laser.js?v=20261203-1434";
 
 /* The active price book and its prices, filled in at sign-in. */
 let BOOK = null;
@@ -82,7 +83,7 @@ const UNDO_BTN = '<button id="optUndo" type="button" style="margin-left:6px;'
   + 'padding:1px 7px;font-size:11px" title="Put back the braid, pitch, passes '
   + 'and longs you had before Optimise ran">Undo</button>';
 let PAGES = null;              // top-level page controller, created at boot
-const BUILD = "20261124-1545";           // stamped by bump.ps1 so a deploy is identifiable
+const BUILD = "20261203-1434";           // stamped by bump.ps1 so a deploy is identifiable
 
 /* ---------- formatting helpers ---------- */
 const f = (v, d=2) => (v === null || v === undefined || v === "" || Number.isNaN(v))
@@ -2252,10 +2253,16 @@ async function enterApp(profile) {
   });
   await MDS.load();
 
+  /* The Laser page composes the mark text from the solved design, so it
+     needs the same read-only view of it that MDS takes. */
+  LASER.init({ esc, solved: () => R, inputs: () => ({ ...I }) });
+
   PAGES = initPages({
     pricingHTML: sheetPricing, usersHTML: sheetUsers,
     quotesHTML:  QUOTESUI.quotesHTML, archiveHTML: QUOTESUI.archiveHTML,
-    mdsHTML:     MDS.mdsHTML, cdsHTML
+    mdsHTML:     MDS.mdsHTML, cdsHTML,
+    laserHTML:   LASER.laserHTML,
+    laserWire:   () => LASER.laserWire(() => { if (PAGES) PAGES.refresh(); })
   });
   PAGES.showUsers(profile.role === "admin");
   PAGES.restore();

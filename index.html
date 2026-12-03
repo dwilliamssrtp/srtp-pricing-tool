@@ -430,6 +430,41 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 .savebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .savebar input{font-family:var(--mono);font-size:13px}
 #saveStatus{font-size:12.5px}
+
+/* ---- Laser marking page -------------------------------------------
+   Scoped to .lz on purpose: .chk and .kv already mean a checklist grid
+   and a KPI block elsewhere in this sheet, so nothing here reuses them. */
+.lz{max-width:1020px;display:grid;gap:4px}
+.lz h3.lzh{margin:20px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.13em;
+  color:var(--ink2);font-weight:700}
+.lz h3.lzh:first-of-type{margin-top:6px}
+.lz p{margin:0 0 8px;max-width:76ch;line-height:1.5}
+.lznote,.lzwarn{border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.5;margin:0 0 10px}
+.lznote{background:color-mix(in srgb,var(--accent) 10%,var(--card));
+  border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
+.lzwarn{background:color-mix(in srgb,var(--warn) 12%,var(--card));
+  border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line))}
+.lzrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 9px}
+.lz label.lzchk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
+  background:var(--card2);border:1px solid var(--line2);border-radius:7px;padding:4px 9px;cursor:pointer}
+.lz label.lzchk input{width:auto;margin:0}
+.lz label.lzfld{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2)}
+.lz label.lzfld select{padding:3px 7px}
+.lz textarea{width:100%;min-height:108px;padding:9px 11px;border-radius:8px;
+  background:var(--card2);border:1px solid var(--line2);color:var(--ink);
+  font-family:var(--mono);font-size:12.5px;line-height:1.6;resize:vertical}
+.lz textarea:focus,.lz input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.lzmono{font-family:var(--mono)}
+.lzsm{font-size:11.5px}
+.lzwide{width:100%;padding:6px 10px;border-radius:8px}
+.lztbl{border-collapse:collapse;font-size:12.5px;margin:0 0 10px}
+.lztbl th{text-align:left;font-weight:600;color:var(--ink3);padding:3px 16px 3px 0;white-space:nowrap}
+.lztbl td{padding:3px 0;font-family:var(--mono)}
+.lzdet{margin:0 0 10px}
+.lzdet summary{cursor:pointer;font-size:11.5px;color:var(--ink2)}
+.lzdet p{margin:7px 0 0;word-break:break-word;color:var(--ink2)}
+.lz input[type=file]{font-size:12.5px;padding:5px 8px;max-width:420px}
+.lz .bad{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -466,6 +501,7 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
       <button data-page="designer" aria-selected="true">Designer</button>
       <button data-page="mds">MDS</button>
       <button data-page="cds">CDS</button>
+      <button data-page="laser">Laser</button>
       <button data-page="quotes">Quotes</button>
       <button data-page="archive">Archive</button>
       <button data-page="pricing">Pricing</button>
@@ -628,6 +664,11 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
   <div id="mdsPage"></div>
 </section>
 
+<section class="page" id="page-laser" hidden>
+  <h2 class="sec">Laser marking</h2>
+  <div id="laserPage"></div>
+</section>
+
 <section class="page" id="page-quotes" hidden>
   <h2 class="sec">Quotes</h2>
   <div id="quotesPage"></div>
@@ -650,6 +691,6 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 
 </div>
 
-<script type="module" src="app/ui.js?v=20261124-1545"></script>
+<script type="module" src="app/ui.js?v=20261203-1434"></script>
 </body>
 </html>

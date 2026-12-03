@@ -88,3 +88,40 @@ commercial decision, so it is admin-only.
 Quotes are not built yet. When they are, a quote must store a frozen snapshot of
 its inputs *and* the resolved prices, pinned to a `price_book_id`; re-pricing
 creates a revision rather than mutating the original.
+
+## Laser page
+
+`app/laser.js` composes the text a Keyence MD-X marking job prints, from the
+design on screen, and writes it into a `.MA3S` job file. `app/ma3s.js` is the
+file-format layer — it reads and writes the format with no dependencies and no
+network.
+
+The engine already builds the printed label (`printLine1..3`, `productCode`, in
+`engine.js` section 14). The Laser page assembles those the way the production
+recipes on the machine are assembled and swaps the
+`XXXXXXXXX01 (Date Code & Footage)` placeholder for the codes the marker
+expands by itself, per mark:
+
+    %4Y%02M%02D%02h01   date stamp, from the marker's clock
+    %05C0C              5-digit counter, from the marker's own sequence
+
+That is why nothing has to be sent to the machine per pipe. The per-pipe data
+is already generated inside it. What changes per order is the spec text, which
+is a recipe.
+
+**No template ships in this repository, and none should.** The repository is
+public and the recipes carry customer designations and duty specs. The page
+loads a template from the operator's own disk, reads it in the browser, and
+offers the result as a download. Nothing is uploaded.
+
+The page writes the job title and the text of one object. Everything else —
+laser power, speed, frequency, font, character size, position, the logo, every
+marking condition — is copied from the template untouched. It does not re-fit
+the layout, so longer text can overflow the mark area, and that is only visible
+in Marking Builder Plus.
+
+The format was reverse-engineered from nine production jobs; the long-form
+notes and the verification steps live in `KeyenceConnect\RECIPE_FILES_DECODED.txt`
+and `KeyenceConnect\VERIFY_A_GENERATED_RECIPE.txt` on the Desktop\Claude share.
+A PowerShell twin of `ma3s.js` is at `KeyenceConnect\scripts\Ma3sLib.ps1`; the two
+were checked to emit identical bytes.
