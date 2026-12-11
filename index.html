@@ -359,6 +359,23 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 .mdsfoot div b{display:block;border-bottom:1px solid #999;min-height:24px;font-weight:400}
 .mdsfoot .ref{border:0;color:#777;text-align:right;align-self:center}
 
+/* ---------- TDS print sheet ----------------------------------------
+   The TDS lives in a dark app panel on screen, so unlike the CDS it cannot
+   simply be printed as it stands. Printing renders the same tables into
+   #printdoc instead, which reuses the MDS document shell (.mdsdoc) for the
+   letter sheet, header and footer, and adds light styling for the generic
+   tables the panel builds. The container never shows on screen. */
+#printdoc{display:none}
+.tdsdoc table{margin-bottom:10px}
+.tdsdoc th,.tdsdoc td{border:1px solid #c8ccd0;background:#fff;padding:4px 7px}
+.tdsdoc thead th{background:#eceff1;color:#333}
+.tdsdoc tr.grp2 td{background:#eceff1;color:#333}
+.tdsdoc tr.tot td{background:#f6f7f8}
+.tdsdoc td.k{color:#444}
+.tdsdoc .tw{overflow:visible}
+.tdsdoc table,.tdsdoc .tw{break-inside:avoid}
+.tdsdoc p.ref{color:#555;font-size:11px;line-height:1.5;margin:0}
+
 /* Free edit on the MDS. An editable cell shows where it is while the mode is
    on; an edited one stays marked afterwards so the sheet never hides that a
    figure is a hand correction rather than the solve. Both marks are screen
@@ -412,6 +429,12 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
   #page-quotes td,#page-quotes th{border-color:#ccc!important}
   #page-quotes .ref{color:#555!important}
   #page-quotes table{break-inside:avoid}
+
+  /* Printing the TDS: the app goes away and the rendered sheet is the page.
+     .mdsdoc is flattened by the rule above, so this only has to swap which
+     of the two is visible. */
+  body.printing #app{display:none!important}
+  body.printing #printdoc{display:block}
 }
 
 /* ---------- sign-in gate ---------- */
@@ -691,6 +714,9 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 
 </div>
 
-<script type="module" src="app/ui.js?v=20261211-1223"></script>
+<!-- Where a printable sheet is rendered. Empty and hidden except during print. -->
+<div id="printdoc" aria-hidden="true"></div>
+
+<script type="module" src="app/ui.js?v=20261211-1232"></script>
 </body>
 </html>

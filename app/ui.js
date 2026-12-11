@@ -6,15 +6,15 @@ import {
   TEMPS, API_NOMINAL, REEL_SP, REEL_HUB, REEL_T, REELS, PITCH_LADDER, SERVICE_LIFE,
   SPOOL_PIPE, SPOOL_SP, SPOOL_HUB, SPOOL_T, LONGS_LADDER, PSI_LADDER, matLabel,
   CGH_DESIGNS, cghInputs
-} from "./data.js?v=20261211-1223";
-import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261211-1223";
-import * as DB from "./db.js?v=20261211-1223";
-import { initPages } from "./pages.js?v=20261211-1223";
-import * as PARTSUI from "./partsui.js?v=20261211-1223";
-import * as QUOTESUI from "./quotesui.js?v=20261211-1223";
-import * as MDS from "./mds.js?v=20261211-1223";
-import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261211-1223";
-import * as LASER from "./laser.js?v=20261211-1223";
+} from "./data.js?v=20261211-1232";
+import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261211-1232";
+import * as DB from "./db.js?v=20261211-1232";
+import { initPages } from "./pages.js?v=20261211-1232";
+import * as PARTSUI from "./partsui.js?v=20261211-1232";
+import * as QUOTESUI from "./quotesui.js?v=20261211-1232";
+import * as MDS from "./mds.js?v=20261211-1232";
+import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261211-1232";
+import * as LASER from "./laser.js?v=20261211-1232";
 
 /* The active price book and its prices, filled in at sign-in. */
 let BOOK = null;
@@ -83,7 +83,7 @@ const UNDO_BTN = '<button id="optUndo" type="button" style="margin-left:6px;'
   + 'padding:1px 7px;font-size:11px" title="Put back the braid, pitch, passes '
   + 'and longs you had before Optimise ran">Undo</button>';
 let PAGES = null;              // top-level page controller, created at boot
-const BUILD = "20261211-1223";           // stamped by bump.ps1 so a deploy is identifiable
+const BUILD = "20261211-1232";           // stamped by bump.ps1 so a deploy is identifiable
 
 /* ---------- formatting helpers ---------- */
 const f = (v, d=2) => (v === null || v === undefined || v === "" || Number.isNaN(v))
@@ -813,25 +813,18 @@ function scrapFrac() {
   return Number.isFinite(n) && n >= 0 && n < 1 ? n : 0.05;
 }
 
-function sheetTDS(r) {
-  /* Supplied length is what the customer gets; the floor has to run more than
-     that to yield it, so the material quantities on this sheet are the
-     manufactured length. Same rule as the Manufacturing Datasheet:
-     manufactured = supplied x (1 + scrap), rounded up to the foot. The
-     theoretical lbs/ft column is a property of the pipe and does not move. */
+/* The TDS tables, built once and used by both the tab and the printed sheet,
+   so the paper cannot drift from the screen.
+
+   Supplied length is what the customer gets; the floor has to run more than
+   that to yield it, so the material quantities here are the manufactured
+   length. Same rule as the Manufacturing Datasheet: manufactured =
+   supplied x (1 + scrap), rounded up to the foot. The theoretical lbs/ft
+   column is a property of the pipe and does not move. */
+function tdsTables(r) {
   const scrap = scrapFrac();
   const mfgFt = Math.ceil(r.lengthFt * (1 + scrap));
   const mfgM  = mfgFt / 3.28;
-  /* Typed as a percentage, the way the Manufacturing Datasheet asks for it,
-     and stored as a fraction. It lives here rather than in the input grid
-     because it is the only thing on this sheet it changes. */
-  const ctrl = `<div class="savebar noprint">
-    <label for="tdsScrap">Scrap allowance</label>
-    <input id="tdsScrap" data-tdsk="scrapPct" type="number" step="0.5" min="0" max="99"
-      value="${esc(SCRAP_RAW === null ? f(scrap*100,2) : SCRAP_RAW)}" style="width:76px;text-align:right"
-      title="Expected scrap, added to the supplied length to give the length actually built"> %
-    <span class="ref">Moves every project weight on this sheet.</span>
-  </div>`;
   const h = tbl(null, [
     [{v:"Application",k:1},{v:r.app},{v:"SRTP Pipe Size",k:1},
      {v:`${r.sizeKey} (in) | ${f(r.jacketOD)} OD | ${f(r.linerID)} ID | ${f3(r.weightPerFt)} lbs/ft`,span:3}],
@@ -841,7 +834,7 @@ function sheetTDS(r) {
      {v:`${r.sour} ${r.service.trim()} | ${r.h2s} | ${r.co2}`,span:3}],
     [{v:"Field HydroTest Pressure",k:1},{v:f0(r.hydroP)+" psi"},{v:"Length supplied",k:1},
      {v:`${f0(r.lengthFt)} ft | ${f0(r.lengthM)} m`,span:3}],
-    [{v:"Scrap allowance",k:1},{v:pct(scrap)},{v:"Length to manufacture",k:1},
+    [{v:"Scrap",k:1},{v:pct(scrap)},{v:"Length to manufacture",k:1},
      {v:`${f0(mfgFt)} ft | ${f0(mfgM)} m`,span:3}],
     [{v:"Project",k:1},{v:r.client||"—",span:5}]
   ]);
@@ -870,8 +863,71 @@ function sheetTDS(r) {
     + `bought, not what ships. `
     + `The lbs/ft and $/ft figures are per foot of pipe supplied. The money side of scrap `
     + `is applied on the Quotes page, which carries its own scrap figure.</p>`;
-  return `<h4>Technical Datasheet &mdash; TDS!B1:F16</h4>${ctrl}${h}`
-    + `<div style="height:14px"></div>${body}${note}`;
+  return { h, body, note, scrap, mfgFt };
+}
+
+function sheetTDS(r) {
+  const t = tdsTables(r);
+  /* Scrap is typed as a percentage, the way the Manufacturing Datasheet asks
+     for it, and stored as a fraction. It sits on this tab rather than in the
+     input grid because it is the only thing on this sheet it changes. */
+  const ctrl = `<div class="savebar noprint">
+    <input id="tdsScrap" data-tdsk="scrapPct" type="number" step="0.5" min="0" max="99"
+      value="${esc(SCRAP_RAW === null ? f(t.scrap*100,2) : SCRAP_RAW)}" style="width:76px;text-align:right"
+      title="Expected scrap, added to the supplied length to give the length actually built">
+    <span class="ref">% scrap &mdash; moves every project weight on this sheet.</span>
+    <button id="tdsPrint" title="Print this sheet, or save it as a PDF">Print / PDF</button>
+  </div>`;
+  return `<h4>Technical Datasheet &mdash; TDS!B1:F16</h4>${ctrl}${t.h}`
+    + `<div style="height:14px"></div>${t.body}${t.note}`;
+}
+
+/* The same tables on a letter sheet. It borrows the MDS document shell, which
+   the print block already flattens to the page, and adds a header and a
+   footer: a sheet that leaves the building has to say what design it is, who
+   it is for and when it was printed. */
+function tdsPrintHTML(r) {
+  const t = tdsTables(r);
+  const today = new Date().toISOString().slice(0, 10);
+  const head = `<div class="mdshead">
+    <div><h1>Technical Datasheet</h1>
+      <p class="sub">Specialty RTP &middot; ${esc(r.app || "")} &middot; ${esc(r.sizeKey || "")} in</p></div>
+    <table class="meta"><tbody>
+      <tr><th>Project</th><td>${esc(r.client || "—")}</td></tr>
+      <tr><th>Printed</th><td>${esc(today)}</td></tr>
+      <tr><th>Build</th><td>${esc(BUILD)}</td></tr>
+    </tbody></table>
+  </div>
+  <h2 class="prod">${esc(r.productName || "")}</h2>`;
+  const foot = `<div class="mdsfoot">
+    <div><span>Prepared by</span><b></b></div>
+    <div><span>Checked by</span><b></b></div>
+    <div class="ref">Derived from the design inputs. Not a controlled document &mdash;
+      the Manufacturing Datasheet is.</div>
+  </div>`;
+  return `<div class="mdsdoc tdsdoc">${head}${t.h}`
+    + `<div style="height:12px"></div>${t.body}${t.note}${foot}</div>`;
+}
+
+/* Printing swaps the app out for the rendered sheet, prints, and puts it
+   back. The container is emptied afterwards so a stale sheet can never be
+   printed by a later Ctrl+P. */
+function printTDS() {
+  if (!R) return;
+  const host = document.getElementById("printdoc");
+  if (!host) return;
+  host.innerHTML = tdsPrintHTML(R);
+  document.body.classList.add("printing");
+  const done = () => {
+    document.body.classList.remove("printing");
+    host.innerHTML = "";
+    window.removeEventListener("afterprint", done);
+  };
+  window.addEventListener("afterprint", done);
+  window.print();
+  /* Chrome returns from print() only once the dialog closes, but Safari does
+     not, so the listener above is the real cleanup and this is the backstop. */
+  setTimeout(done, 1000);
 }
 
 function mdsBlock(r, fatBurst, reelHub, cellRef) {
@@ -1839,6 +1895,13 @@ document.addEventListener("input", e => {
     recalc();
   }
 });
+/* The TDS tab's Print / PDF button. The panel is re-rendered constantly, so
+   the listener is on the document rather than the button. */
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("#tdsPrint");
+  if (b) { e.preventDefault(); printTDS(); }
+});
+
 /* Leaving the scrap box hands it back to the formatter. */
 document.addEventListener("change", e => {
   if (e.target.dataset && e.target.dataset.tdsk === "scrapPct") {

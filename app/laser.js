@@ -33,7 +33,7 @@
       file has to be opened there before it is transferred.
    ===================================================================== */
 
-import { readMa3s, writeMa3s, verifyMa3s, CODES } from "./ma3s.js?v=20261211-1223";
+import { readMa3s, writeMa3s, verifyMa3s, CODES } from "./ma3s.js?v=20261211-1232";
 
 let API = null;
 let JOB = null;         // the loaded template, parsed
