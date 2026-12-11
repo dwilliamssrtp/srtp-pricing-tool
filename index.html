@@ -375,6 +375,10 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 .tdsdoc .tw{overflow:visible}
 .tdsdoc table,.tdsdoc .tw{break-inside:avoid}
 .tdsdoc p.ref{color:#555;font-size:11px;line-height:1.5;margin:0}
+/* The MDS footer is three columns because it carries signatures. This one
+   carries a single note, so it is one column and reads left to right. */
+.tdsdoc .mdsfoot{display:block;margin-top:16px;padding-top:8px}
+.tdsdoc .mdsfoot .ref{text-align:left}
 
 /* Free edit on the MDS. An editable cell shows where it is while the mode is
    on; an edited one stays marked afterwards so the sheet never hides that a
@@ -717,6 +721,6 @@ table.mds tr.tot td{background:#f6f7f8;font-weight:700}
 <!-- Where a printable sheet is rendered. Empty and hidden except during print. -->
 <div id="printdoc" aria-hidden="true"></div>
 
-<script type="module" src="app/ui.js?v=20261211-1232"></script>
+<script type="module" src="app/ui.js?v=20261211-1237"></script>
 </body>
 </html>
