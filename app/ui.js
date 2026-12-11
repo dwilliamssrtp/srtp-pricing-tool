@@ -6,15 +6,15 @@ import {
   TEMPS, API_NOMINAL, REEL_SP, REEL_HUB, REEL_T, REELS, PITCH_LADDER, SERVICE_LIFE,
   SPOOL_PIPE, SPOOL_SP, SPOOL_HUB, SPOOL_T, LONGS_LADDER, PSI_LADDER, matLabel,
   CGH_DESIGNS, cghInputs
-} from "./data.js?v=20261211-1237";
-import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261211-1237";
-import * as DB from "./db.js?v=20261211-1237";
-import { initPages } from "./pages.js?v=20261211-1237";
-import * as PARTSUI from "./partsui.js?v=20261211-1237";
-import * as QUOTESUI from "./quotesui.js?v=20261211-1237";
-import * as MDS from "./mds.js?v=20261211-1237";
-import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261211-1237";
-import * as LASER from "./laser.js?v=20261211-1237";
+} from "./data.js?v=20261211-1241";
+import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261211-1241";
+import * as DB from "./db.js?v=20261211-1241";
+import { initPages } from "./pages.js?v=20261211-1241";
+import * as PARTSUI from "./partsui.js?v=20261211-1241";
+import * as QUOTESUI from "./quotesui.js?v=20261211-1241";
+import * as MDS from "./mds.js?v=20261211-1241";
+import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261211-1241";
+import * as LASER from "./laser.js?v=20261211-1241";
 
 /* The active price book and its prices, filled in at sign-in. */
 let BOOK = null;
@@ -83,7 +83,7 @@ const UNDO_BTN = '<button id="optUndo" type="button" style="margin-left:6px;'
   + 'padding:1px 7px;font-size:11px" title="Put back the braid, pitch, passes '
   + 'and longs you had before Optimise ran">Undo</button>';
 let PAGES = null;              // top-level page controller, created at boot
-const BUILD = "20261211-1237";           // stamped by bump.ps1 so a deploy is identifiable
+const BUILD = "20261211-1241";           // stamped by bump.ps1 so a deploy is identifiable
 
 /* ---------- formatting helpers ---------- */
 const f = (v, d=2) => (v === null || v === undefined || v === "" || Number.isNaN(v))
@@ -834,15 +834,17 @@ function tdsTables(r) {
      {v:`${r.sour} ${r.service.trim()} | ${r.h2s} | ${r.co2}`,span:3}],
     [{v:"Field HydroTest Pressure",k:1},{v:f0(r.hydroP)+" psi"},{v:"Length supplied",k:1},
      {v:`${f0(r.lengthFt)} ft | ${f0(r.lengthM)} m`,span:3}],
-    [{v:"Scrap",k:1},{v:pct(scrap)},{v:"Length to manufacture",k:1},
-     {v:`${f0(mfgFt)} ft | ${f0(mfgM)} m`,span:3}],
-    [{v:"Project",k:1},{v:r.client||"—",span:5}]
+    /* The allowance itself is not stated on the sheet, only the length it
+       produces — the same rule the Manufacturing Datasheet follows. The floor
+       is told what to build, not what it was worked out from. */
+    [{v:"Project",k:1},{v:r.client||"—"},{v:"Length to manufacture",k:1},
+     {v:`${f0(mfgFt)} ft | ${f0(mfgM)} m`,span:3}]
   ]);
   const layer = (n, name, wt, price) => [
     {v:n,n:1}, name,{v:f4(wt)+" lbs/ft",n:1},
     {v:f0(Math.ceil(wt*mfgFt))+" lbs",n:1},{v:money(price,3),n:1}];
   const body = tbl(["#","Layer / Material",{t:"Theoretical",n:1},
-                    {t:"Project Weight (incl. scrap)",n:1},{t:"Price ($/lb)",n:1}], [
+                    {t:"Project Weight",n:1},{t:"Price ($/lb)",n:1}], [
     {group:"1 · Base"},
     layer(1, r.linerLabel, r.base[0].wt, r.base[0].price),
     layer("", r.bondLabel, r.base[1].wt, r.base[1].price),
@@ -858,11 +860,10 @@ function tdsTables(r) {
     {cls:"tot",cells:["","Total",{v:f4(r.weightPerFt)+" lbs/ft",n:1},
       {v:f0(Math.ceil(r.weightPerFt*mfgFt))+" lbs",n:1},{v:money(r.costPerFt)+"/ft",n:1}]}
   ]);
-  const note = `<p class="ref">Project weights are for <b>${f0(mfgFt)} ft</b> &mdash; `
-    + `${f0(r.lengthFt)} ft supplied plus ${pct(scrap)} scrap &mdash; so they are what has to be `
-    + `bought, not what ships. `
-    + `The lbs/ft and $/ft figures are per foot of pipe supplied. The money side of scrap `
-    + `is applied on the Quotes page, which carries its own scrap figure.</p>`;
+  /* The note states the length, not the allowance behind it. */
+  const note = `<p class="ref">Project weights are for <b>${f0(mfgFt)} ft</b>, the length `
+    + `built to yield the ${f0(r.lengthFt)} ft supplied, so they are what has to be bought, `
+    + `not what ships. The lbs/ft and $/ft figures are per foot of pipe supplied.</p>`;
   return { h, body, note, scrap, mfgFt };
 }
 
