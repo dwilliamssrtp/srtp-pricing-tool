@@ -6,15 +6,15 @@ import {
   TEMPS, API_NOMINAL, REEL_SP, REEL_HUB, REEL_T, REELS, PITCH_LADDER, SERVICE_LIFE,
   SPOOL_PIPE, SPOOL_SP, SPOOL_HUB, SPOOL_T, LONGS_LADDER, PSI_LADDER, matLabel,
   CGH_DESIGNS, cghInputs
-} from "./data.js?v=20261203-1434";
-import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261203-1434";
-import * as DB from "./db.js?v=20261203-1434";
-import { initPages } from "./pages.js?v=20261203-1434";
-import * as PARTSUI from "./partsui.js?v=20261203-1434";
-import * as QUOTESUI from "./quotesui.js?v=20261203-1434";
-import * as MDS from "./mds.js?v=20261203-1434";
-import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261203-1434";
-import * as LASER from "./laser.js?v=20261203-1434";
+} from "./data.js?v=20261211-1223";
+import { solve, solveSpool, matKey, reelFit, SPOOL_MIN_D, MIN_BEND_D } from "./engine.js?v=20261211-1223";
+import * as DB from "./db.js?v=20261211-1223";
+import { initPages } from "./pages.js?v=20261211-1223";
+import * as PARTSUI from "./partsui.js?v=20261211-1223";
+import * as QUOTESUI from "./quotesui.js?v=20261211-1223";
+import * as MDS from "./mds.js?v=20261211-1223";
+import { optimise, designRules, checkDesign, SOFT } from "./optimise.js?v=20261211-1223";
+import * as LASER from "./laser.js?v=20261211-1223";
 
 /* The active price book and its prices, filled in at sign-in. */
 let BOOK = null;
@@ -83,7 +83,7 @@ const UNDO_BTN = '<button id="optUndo" type="button" style="margin-left:6px;'
   + 'padding:1px 7px;font-size:11px" title="Put back the braid, pitch, passes '
   + 'and longs you had before Optimise ran">Undo</button>';
 let PAGES = null;              // top-level page controller, created at boot
-const BUILD = "20261203-1434";           // stamped by bump.ps1 so a deploy is identifiable
+const BUILD = "20261211-1223";           // stamped by bump.ps1 so a deploy is identifiable
 
 /* ---------- formatting helpers ---------- */
 const f = (v, d=2) => (v === null || v === undefined || v === "" || Number.isNaN(v))
@@ -125,7 +125,7 @@ const DEFAULTS = {
   xbraid:"TN 15-3 (4 Ends Up - Xbraids)", pitch:2.30, passes:1,
   longs:"TN 15-3 (6 Ends Up - Longs)", longsQty:40,
   tBraid:"KN 15-1 (4 EndsUp - Xbraids)", tPitch:8, tPasses:1,
-  colorPct:0.03, margin:0.50,
+  colorPct:0.03, margin:0.50, scrapPct:0.05,
   reelSP:144, reelHub:108, reelT:80, reelLenFt:0,
   priceBookId:null
 };
@@ -350,6 +350,9 @@ function renderInputs() {
     `<div class="grp">Commercial</div>`,
     field("Color masterbatch %","colorPct","num",{step:0.005,min:0,unit:"frac"}),
     field("Target margin","margin","num",{step:0.01,min:0,unit:"frac"}),
+    /* Scrap is not a design input and is deliberately NOT in this grid: it
+       changes how much material has to be bought, not the pipe. Its control
+       sits on the TDS tab, where the weights it moves are. */
   ].join("");
 }
 
@@ -798,7 +801,37 @@ function renderTabs() {
     `<button role="tab" data-tab="${esc(s)}" aria-selected="${s===TAB}">${esc(s)}</button>`).join("");
 }
 
+/* What is literally in the TDS scrap box while it is being typed in, so that
+   redrawing the panel on each keystroke does not reformat "7" into "7.00"
+   under the caret. Null means "show the stored value, formatted". */
+let SCRAP_RAW = null;
+
+/* Scrap as a fraction, from the inputs. Clamped: a typed 5 (meaning 5%) would
+   otherwise buy six times the material. */
+function scrapFrac() {
+  const n = Number(I.scrapPct);
+  return Number.isFinite(n) && n >= 0 && n < 1 ? n : 0.05;
+}
+
 function sheetTDS(r) {
+  /* Supplied length is what the customer gets; the floor has to run more than
+     that to yield it, so the material quantities on this sheet are the
+     manufactured length. Same rule as the Manufacturing Datasheet:
+     manufactured = supplied x (1 + scrap), rounded up to the foot. The
+     theoretical lbs/ft column is a property of the pipe and does not move. */
+  const scrap = scrapFrac();
+  const mfgFt = Math.ceil(r.lengthFt * (1 + scrap));
+  const mfgM  = mfgFt / 3.28;
+  /* Typed as a percentage, the way the Manufacturing Datasheet asks for it,
+     and stored as a fraction. It lives here rather than in the input grid
+     because it is the only thing on this sheet it changes. */
+  const ctrl = `<div class="savebar noprint">
+    <label for="tdsScrap">Scrap allowance</label>
+    <input id="tdsScrap" data-tdsk="scrapPct" type="number" step="0.5" min="0" max="99"
+      value="${esc(SCRAP_RAW === null ? f(scrap*100,2) : SCRAP_RAW)}" style="width:76px;text-align:right"
+      title="Expected scrap, added to the supplied length to give the length actually built"> %
+    <span class="ref">Moves every project weight on this sheet.</span>
+  </div>`;
   const h = tbl(null, [
     [{v:"Application",k:1},{v:r.app},{v:"SRTP Pipe Size",k:1},
      {v:`${r.sizeKey} (in) | ${f(r.jacketOD)} OD | ${f(r.linerID)} ID | ${f3(r.weightPerFt)} lbs/ft`,span:3}],
@@ -806,14 +839,17 @@ function sheetTDS(r) {
      {v:`${f0(r.degC)}°C | ${f0(r.degF)}°F`,span:3}],
     [{v:"Burst Pressure",k:1},{v:f0(r.targetBurstR)+" psi"},{v:`${f0(r.years)} Years of Service`,k:1},
      {v:`${r.sour} ${r.service.trim()} | ${r.h2s} | ${r.co2}`,span:3}],
-    [{v:"Field HydroTest Pressure",k:1},{v:f0(r.hydroP)+" psi"},{v:"Length",k:1},
+    [{v:"Field HydroTest Pressure",k:1},{v:f0(r.hydroP)+" psi"},{v:"Length supplied",k:1},
      {v:`${f0(r.lengthFt)} ft | ${f0(r.lengthM)} m`,span:3}],
+    [{v:"Scrap allowance",k:1},{v:pct(scrap)},{v:"Length to manufacture",k:1},
+     {v:`${f0(mfgFt)} ft | ${f0(mfgM)} m`,span:3}],
     [{v:"Project",k:1},{v:r.client||"—",span:5}]
   ]);
   const layer = (n, name, wt, price) => [
     {v:n,n:1}, name,{v:f4(wt)+" lbs/ft",n:1},
-    {v:f0(Math.ceil(wt*r.lengthFt))+" lbs",n:1},{v:money(price,3),n:1}];
-  const body = tbl(["#","Layer / Material",{t:"Theoretical",n:1},{t:"Project Weight",n:1},{t:"Price ($/lb)",n:1}], [
+    {v:f0(Math.ceil(wt*mfgFt))+" lbs",n:1},{v:money(price,3),n:1}];
+  const body = tbl(["#","Layer / Material",{t:"Theoretical",n:1},
+                    {t:"Project Weight (incl. scrap)",n:1},{t:"Price ($/lb)",n:1}], [
     {group:"1 · Base"},
     layer(1, r.linerLabel, r.base[0].wt, r.base[0].price),
     layer("", r.bondLabel, r.base[1].wt, r.base[1].price),
@@ -827,9 +863,15 @@ function sheetTDS(r) {
     layer(4, r.jacketLabel, r.jacketWt, r.jacketPrice),
     layer("", r.colorLabel, r.colorWt, r.colorPrice),
     {cls:"tot",cells:["","Total",{v:f4(r.weightPerFt)+" lbs/ft",n:1},
-      {v:f0(Math.ceil(r.weightPerFt*r.lengthFt))+" lbs",n:1},{v:money(r.costPerFt)+"/ft",n:1}]}
+      {v:f0(Math.ceil(r.weightPerFt*mfgFt))+" lbs",n:1},{v:money(r.costPerFt)+"/ft",n:1}]}
   ]);
-  return `<h4>Technical Datasheet &mdash; TDS!B1:F16</h4>${h}<div style="height:14px"></div>${body}`;
+  const note = `<p class="ref">Project weights are for <b>${f0(mfgFt)} ft</b> &mdash; `
+    + `${f0(r.lengthFt)} ft supplied plus ${pct(scrap)} scrap &mdash; so they are what has to be `
+    + `bought, not what ships. `
+    + `The lbs/ft and $/ft figures are per foot of pipe supplied. The money side of scrap `
+    + `is applied on the Quotes page, which carries its own scrap figure.</p>`;
+  return `<h4>Technical Datasheet &mdash; TDS!B1:F16</h4>${ctrl}${h}`
+    + `<div style="height:14px"></div>${body}${note}`;
 }
 
 function mdsBlock(r, fatBurst, reelHub, cellRef) {
@@ -1739,7 +1781,7 @@ document.addEventListener("click", async e => {
 function recalc(opts = {}) {
   R  = solve({ ...I, prices: PRICES, priceBookName: BOOK ? BOOK.name : null });
   SR = solveSpool(S);
-  if (opts.rebuild) { renderInputs(); renderSpoolGrid(); renderTabs(); }
+  if (opts.rebuild) { SCRAP_RAW = null; renderInputs(); renderSpoolGrid(); renderTabs(); }
   updateDerived(R);
   updateSpoolDerived(SR);
   renderDisplay();
@@ -1760,6 +1802,21 @@ const NUMERIC_I = new Set(["lengthFt","psi","degF","years","passes","longsQty","
 
 document.addEventListener("input", e => {
   const k = e.target.dataset.k, sk = e.target.dataset.sk;
+  /* The TDS tab's own control. It changes no engineering value, so it redraws
+     that panel alone instead of re-solving — and because the redraw replaces
+     the box being typed in, the caret is put back where it was. */
+  const tk = e.target.dataset.tdsk;
+  if (tk === "scrapPct") {
+    const typed = parseFloat(e.target.value);
+    if (e.target.value.trim() !== "" && Number.isFinite(typed))
+      I.scrapPct = Math.min(Math.max(typed, 0), 99) / 100;
+    SCRAP_RAW = e.target.value;
+    const pos = e.target.selectionStart;
+    renderPanel(); save();
+    const back = document.getElementById("tdsScrap");
+    if (back) { back.focus(); try { back.setSelectionRange(pos, pos); } catch (err) {} }
+    return;
+  }
   if (k) {
     I[k] = (e.target.type === "number" || NUMERIC_I.has(k)) ? readNum(e.target, I[k]) : e.target.value;
 
@@ -1782,8 +1839,15 @@ document.addEventListener("input", e => {
     recalc();
   }
 });
+/* Leaving the scrap box hands it back to the formatter. */
+document.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.tdsk === "scrapPct") {
+    SCRAP_RAW = null; renderPanel();
+  }
+});
 document.getElementById("tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-tab]"); if (!b) return;
+  SCRAP_RAW = null;
   TAB = b.dataset.tab; renderTabs(); renderPanel(); save();
 });
 document.getElementById("priceBasis").addEventListener("change", async e => {
